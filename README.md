@@ -9,12 +9,10 @@ The issue rules are the same as [seo-mcp-server](https://github.com/CrawlCove/se
 ## Install
 
 ```sh
-npm install github:CrawlCove/seo-crawl-export-js
-# or pin a release:
-npm install https://github.com/CrawlCove/seo-crawl-export-js/archive/refs/tags/v1.1.0.tar.gz
+npm install crawlcove-export
 ```
 
-The npm package name is `crawlcove-export`; publishing to the registry is coming.
+The package on npm is [crawlcove-export](https://www.npmjs.com/package/crawlcove-export).
 
 ## Use
 
