@@ -1,8 +1,8 @@
-<a href="https://crawlcove.com/download?utm_source=github&utm_medium=readme&utm_campaign=seo-crawl-export-js"><img src="https://raw.githubusercontent.com/CrawlCove/.github/main/banners/seo-crawl-export-js.svg" width="1200" alt="seo-crawl-export-js: Load, query and convert site crawl data in JavaScript and TypeScript, with typed pages, issues by type and status filters." /></a>
+<a href="https://crawlcove.com/download?utm_source=github&utm_medium=referral&utm_campaign=seo-crawl-export-js"><img src="https://raw.githubusercontent.com/CrawlCove/.github/main/banners/seo-crawl-export-js.svg" width="1200" alt="seo-crawl-export-js: Load, query and convert site crawl data in JavaScript and TypeScript, with typed pages, issues by type and status filters." /></a>
 
 # seo-crawl-export-js
 
-A **JavaScript and TypeScript library for SEO crawl exports**: load, query and convert [Crawl Cove](https://crawlcove.com/?utm_source=github&utm_medium=seo-crawl-export-js) SEO crawl exports in JavaScript or TypeScript. Zero dependencies, fully typed, browser-safe. Reads the JSON export ([crawlcove-export-spec](https://github.com/CrawlCove/seo-crawl-export-spec) 1.0.0) and the desktop app's CSV export, writes CSV back, and answers the questions you'd otherwise write a loop for: which pages are broken, which titles are duplicated, how many issues of each type, what does depth 0–2 look like.
+A **JavaScript and TypeScript library for SEO crawl exports**: load, query and convert [Crawl Cove](https://crawlcove.com/?utm_source=github&utm_medium=referral&utm_campaign=seo-crawl-export-js) SEO crawl exports in JavaScript or TypeScript. Zero dependencies, fully typed, browser-safe. Reads the JSON export ([crawlcove-export-spec](https://github.com/CrawlCove/seo-crawl-export-spec) 1.0.0) and the desktop app's CSV export, writes CSV back, and answers the questions you'd otherwise write a loop for: which pages are broken, which titles are duplicated, how many issues of each type, what does depth 0–2 look like.
 
 The issue rules are the same as [seo-mcp-server](https://github.com/CrawlCove/seo-mcp-server)'s `get_issues` and [seo-audit-google-sheets](https://github.com/CrawlCove/seo-audit-google-sheets), so a script, an AI assistant and a spreadsheet built on the same export agree.
 
@@ -63,9 +63,9 @@ Title, meta and H1 rules are skipped on non-200 pages, so an error page is one `
 
 ## Works with CrawlCove
 
-Exports come from [Crawl Cove](https://crawlcove.com/?utm_source=github&utm_medium=seo-crawl-export-js), the desktop SEO crawler: Reports → Export JSON or CSV. A Screaming Frog export can be converted first with [screaming-frog-export-converter](https://github.com/CrawlCove/screaming-frog-export-converter).
+Exports come from [Crawl Cove](https://crawlcove.com/?utm_source=github&utm_medium=referral&utm_campaign=seo-crawl-export-js), the desktop SEO crawler: Reports → Export JSON or CSV. A Screaming Frog export can be converted first with [screaming-frog-export-converter](https://github.com/CrawlCove/screaming-frog-export-converter).
 
-This repo has its own page on crawlcove.com: [Crawl Cove JavaScript library](https://crawlcove.com/open-source/crawlcove-js?utm_source=github&utm_medium=seo-crawl-export-js).
+This repo has its own page on crawlcove.com: [Crawl Cove JavaScript library](https://crawlcove.com/open-source/crawlcove-js?utm_source=github&utm_medium=referral&utm_campaign=seo-crawl-export-js).
 
 ## Related tools
 
