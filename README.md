@@ -37,11 +37,19 @@ crawl.issuesByPage()          // Map<url, Issue[]>
 crawl.duplicateTitles()       // Map<title, ExportPage[]>
 crawl.page('https://example.com/pricing')?.metaDescription
 
-crawl.toCsv()                 // the app's 29-column CSV, formula-safe
+crawl.toCsv()                 // the app's CSV format, formula-safe
 JSON.stringify(crawl)         // the JSON export back out
 ```
 
-Lower-level functions are exported too: `parseExport`, `fromCsv`, `toCsv`, `parseCsv`, `issuesOf`, `filterPages`, plus the `ExportPage`, `CrawlExport`, `Issue`, `IssueType`, `PageFilter` and `Summary` types and the `ISSUE_TYPES` / `ISSUE_DESCRIPTIONS` / `CSV_COLUMNS` constants.
+The app's CSV has columns the JSON export does not: `Inlinks`, `H1`, `Second H1`, `Schema types`, `In sitemap`, `Redirect statuses`, the Open Graph fields, and the Search Console figures when the site has them. A crawl read from CSV keeps them, by header name:
+
+```js
+import { extraColumns } from 'crawlcove-export'
+
+extraColumns(crawl.pages[0]).Inlinks   // '14' (cell text, '' when empty)
+```
+
+Lower-level functions are exported too: `extraColumns`, `parseExport`, `fromCsv`, `toCsv`, `parseCsv`, `issuesOf`, `filterPages`, plus the `ExportPage`, `CrawlExport`, `Issue`, `IssueType`, `PageFilter` and `Summary` types and the `ISSUE_TYPES` / `ISSUE_DESCRIPTIONS` / `CSV_COLUMNS` constants.
 
 ## Issue rules
 
@@ -59,7 +67,7 @@ Title, meta and H1 rules are skipped on non-200 pages, so an error page is one `
 
 ## CSV notes
 
-`toCsv` matches the desktop app's export byte for byte in shape: UTF-8 with BOM, CRLF, the 29 documented columns, booleans as `yes`/`no`, nulls as empty cells, and a leading `'` on any cell that would otherwise be read as a spreadsheet formula. `fromCsv` reverses all of that; the JSON-only metadata (`exportedAt`, `auditRunId`, `runIncomplete`) is not in the CSV, so it takes neutral values unless you pass them.
+`toCsv` writes the desktop app's format: UTF-8 with BOM, CRLF, booleans as `yes`/`no`, nulls as empty cells, and a leading `'` on any cell that would otherwise be read as a spreadsheet formula. A crawl read from the app's CSV comes back out byte for byte, with every column it had; the tests check that against a file written by the app's own export code. A crawl read from JSON gets the 29 columns that match the JSON fields. `fromCsv` reverses the encoding; the JSON-only metadata (`exportedAt`, `auditRunId`, `runIncomplete`) is not in the CSV, so it takes neutral values unless you pass them.
 
 ## Works with CrawlCove
 

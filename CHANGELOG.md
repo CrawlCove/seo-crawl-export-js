@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.2.0, 2026-12-25
+
+- A crawl read from the app's CSV keeps every column. The app's CSV has grown
+  from 29 columns to 41, plus custom search, extraction and Search Console
+  columns; `fromCsv` read the 29 it knew and `toCsv` dropped the rest without
+  saying so. `toCsv` now writes them all back in the order they came.
+- New `extraColumns(page)`: the CSV-only cells by header name (`Inlinks`, `H1`,
+  `Schema types`, `In sitemap` and so on). They stay out of `JSON.stringify`,
+  so the JSON still validates against the spec.
+- `toCsv` guards the same formula cells as the app: a formula behind a leading
+  space and the full-width `=`, `+`, `-` and `@` forms are now prefixed too.
+- `toCsv` no longer ends with a line break, as in the app's own file.
+
 ## 1.1.0, 2026-11-20
 
 - `duplicate-title` (and `duplicateTitles()`) only compare pages that compete in

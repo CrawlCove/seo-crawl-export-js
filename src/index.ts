@@ -3,8 +3,10 @@
  *
  * Zero dependencies, pure, browser-safe (the only Node import is in
  * readExport, which is a separate export you can ignore). The JSON shape is
- * crawlcove-export-spec 1.0.0; the CSV shape is the desktop app's CSV export
- * (29 columns, documented in the spec's docs/csv-columns.md). Issue rules
+ * crawlcove-export-spec 1.0.0; the CSV shape is the desktop app's CSV export:
+ * the 29 JSON fields plus CSV-only columns (inlinks, H1 text, Open Graph and
+ * so on, documented in the spec's docs/csv-columns.md), which are kept as
+ * text, see extraColumns(). Issue rules
  * are the same as crawlcove-mcp's get_issues and crawlcove-sheets, so every
  * tool in the family agrees on the numbers.
  */
@@ -97,12 +99,36 @@ export interface PageFilter {
 export const TITLE_MAX = 60
 export const META_MAX = 160
 
-/** The CSV export's column order, as documented in crawlcove-export-spec docs/csv-columns.md. */
+/** The CSV columns that hold the 29 JSON fields, in the order toCsv writes them for a crawl loaded from JSON. */
 export const CSV_COLUMNS = ['URL', 'Final URL', 'Status', 'Content-Type', 'Depth', 'Indexable', 'Title', 'Title length', 'Meta description', 'Meta length', 'Canonical', 'HTML lang', 'Robots meta', 'X-Robots-Tag', 'H1 count', 'Word count', 'Internal links', 'External links', 'Images', 'Images missing alt', 'Response time (ms)', 'Byte size', 'Rendered', 'Redirect hops', 'Fetch error', 'Schema blocks', 'hreflang count', 'Content fingerprint', 'Findings'] as const
 const FIELDS: Array<keyof ExportPage> = ['url', 'finalUrl', 'statusCode', 'contentType', 'depth', 'indexable', 'title', 'titleLength', 'metaDescription', 'metaLength', 'canonical', 'htmlLang', 'robotsMeta', 'xRobotsTag', 'h1Count', 'wordCount', 'linksInternal', 'linksExternal', 'imageCount', 'imagesMissingAlt', 'responseTimeMs', 'byteSize', 'rendered', 'redirectHops', 'fetchError', 'schemaBlocks', 'hreflangCount', 'contentFingerprint', 'findingsCount']
 const INT_FIELDS = new Set<keyof ExportPage>(['statusCode', 'depth', 'titleLength', 'metaLength', 'h1Count', 'wordCount', 'linksInternal', 'linksExternal', 'imageCount', 'imagesMissingAlt', 'responseTimeMs', 'byteSize', 'redirectHops', 'schemaBlocks', 'hreflangCount', 'findingsCount'])
 const BOOL_FIELDS = new Set<keyof ExportPage>(['indexable', 'rendered'])
 const NEVER_NULL: Partial<Record<keyof ExportPage, unknown>> = { redirectHops: 0, schemaBlocks: 0, hreflangCount: 0, findingsCount: 0, contentFingerprint: '' }
+
+/**
+ * CSV-only columns live under symbol keys: object spread keeps them, while
+ * JSON.stringify skips them, so a crawl read from CSV still writes JSON that
+ * validates against the spec (which allows no other fields).
+ */
+const EXTRA = Symbol('crawlcove-export:extra')
+const HEADER = Symbol('crawlcove-export:header')
+type WithExtra = { [EXTRA]?: Record<string, string> }
+type WithHeader = { [HEADER]?: string[] }
+
+/**
+ * The columns of the app's CSV export that the JSON export does not have, by
+ * header name: `Inlinks`, `H1`, `Schema types`, `In sitemap`, `OG title`, the
+ * Search Console columns and whatever else that crawl carried. Values are the
+ * cell text, '' when empty. An empty object for a page read from JSON.
+ */
+export function extraColumns(page: ExportPage): Record<string, string> {
+  return { ...(page as WithExtra)[EXTRA] }
+}
+
+/** What a spreadsheet would read as a formula. Same rule as the desktop app's CSV writer. */
+const FORMULA = /^\s*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]|^[\t\r]/
+const unguard = (v: string): string => (v[0] === "'" && FORMULA.test(v.slice(1)) ? v.slice(1) : v)
 
 /** RFC 4180 parser: BOM, quoted commas/newlines, doubled quotes, CRLF. */
 export function parseCsv(text: string): string[][] {
@@ -144,37 +170,51 @@ export function fromCsv(text: string, meta: Partial<Pick<CrawlExport, 'exportedA
     if (i !== -1) idx.set(FIELDS[n], i)
   })
   if (!idx.has('url')) throw new Error(`Not a Crawl Cove CSV export: no "URL" column (got ${header.slice(0, 6).join(', ')}).`)
+  const extraCols = header.map((h, i) => [h, i] as const).filter(([h, i]) => h !== '' && header.indexOf(h) === i && !(CSV_COLUMNS as readonly string[]).includes(h))
   const pages: ExportPage[] = []
   for (const row of rows.slice(1)) {
-    const p: Record<string, unknown> = {}
+    const p: Record<string, unknown> & WithExtra = {}
     for (const f of FIELDS) {
       const i = idx.get(f)
       let v: string | undefined = i === undefined ? undefined : row[i]
-      if (typeof v === 'string' && /^'[=+\-@\t\r]/.test(v)) v = v.slice(1)
+      if (typeof v === 'string') v = unguard(v)
       if (BOOL_FIELDS.has(f)) p[f] = v === 'yes' || v === 'true'
       else if (INT_FIELDS.has(f)) p[f] = v === undefined || v.trim() === '' || !Number.isFinite(Number(v)) ? null : Number(v)
       else p[f] = v === undefined || v === '' ? null : v
       if (p[f] === null && f in NEVER_NULL) p[f] = NEVER_NULL[f]
     }
     if (p.url === null) continue
+    if (extraCols.length > 0) p[EXTRA] = Object.fromEntries(extraCols.map(([h, i]) => [h, unguard(row[i] ?? '')]))
     pages.push(p as unknown as ExportPage)
   }
-  return { schemaVersion: '1.0.0', exportedAt: meta.exportedAt ?? new Date(0).toISOString(), auditRunId: meta.auditRunId ?? 0, runIncomplete: meta.runIncomplete ?? false, pageCount: pages.length, pages }
+  const exp: CrawlExport & WithHeader = { schemaVersion: '1.0.0', exportedAt: meta.exportedAt ?? new Date(0).toISOString(), auditRunId: meta.auditRunId ?? 0, runIncomplete: meta.runIncomplete ?? false, pageCount: pages.length, pages }
+  if (extraCols.length > 0) exp[HEADER] = header.filter((h, i) => h !== '' && header.indexOf(h) === i)
+  return exp
 }
 
 function csvCell(v: unknown): string {
   if (v === null || v === undefined) return ''
   if (typeof v === 'boolean') return v ? 'yes' : 'no'
   let s = String(v)
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`
+  if (typeof v !== 'number' && FORMULA.test(s)) s = `'${s}`
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
-/** A CrawlExport → the app's CSV export format (BOM, CRLF, 29 columns, formula-safe). */
+/**
+ * A CrawlExport → the app's CSV export format (BOM, CRLF, formula-safe). A crawl
+ * read from the app's CSV keeps every column it came with, in the same order;
+ * one read from JSON has the 29 columns in CSV_COLUMNS.
+ */
 export function toCsv(exp: CrawlExport): string {
-  const lines = [CSV_COLUMNS.map(csvCell).join(',')]
-  for (const p of exp.pages) lines.push(FIELDS.map((f) => csvCell(p[f])).join(','))
-  return `﻿${lines.join('\r\n')}\r\n`
+  const read = (exp as WithHeader)[HEADER] ?? []
+  const header = [...read, ...CSV_COLUMNS.filter((c) => !read.includes(c))]
+  const field = new Map<string, keyof ExportPage>(CSV_COLUMNS.map((c, n) => [c, FIELDS[n]]))
+  const lines = [header.map(csvCell).join(',')]
+  for (const p of exp.pages) {
+    const extra = (p as WithExtra)[EXTRA] ?? {}
+    lines.push(header.map((h) => { const f = field.get(h); return csvCell(f ? p[f] : extra[h]) }).join(','))
+  }
+  return `\uFEFF${lines.join('\r\n')}`
 }
 
 function isObject(v: unknown): v is Record<string, unknown> {
