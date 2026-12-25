@@ -3,8 +3,10 @@
  *
  * Zero dependencies, pure, browser-safe (the only Node import is in
  * readExport, which is a separate export you can ignore). The JSON shape is
- * crawlcove-export-spec 1.0.0; the CSV shape is the desktop app's CSV export
- * (29 columns, documented in the spec's docs/csv-columns.md). Issue rules
+ * crawlcove-export-spec 1.0.0; the CSV shape is the desktop app's CSV export:
+ * the 29 JSON fields plus CSV-only columns (inlinks, H1 text, Open Graph and
+ * so on, documented in the spec's docs/csv-columns.md), which are kept as
+ * text, see extraColumns(). Issue rules
  * are the same as crawlcove-mcp's get_issues and crawlcove-sheets, so every
  * tool in the family agrees on the numbers.
  */
@@ -65,13 +67,24 @@ export interface PageFilter {
 }
 export declare const TITLE_MAX = 60;
 export declare const META_MAX = 160;
-/** The CSV export's column order, as documented in crawlcove-export-spec docs/csv-columns.md. */
+/** The CSV columns that hold the 29 JSON fields, in the order toCsv writes them for a crawl loaded from JSON. */
 export declare const CSV_COLUMNS: readonly ['URL', 'Final URL', 'Status', 'Content-Type', 'Depth', 'Indexable', 'Title', 'Title length', 'Meta description', 'Meta length', 'Canonical', 'HTML lang', 'Robots meta', 'X-Robots-Tag', 'H1 count', 'Word count', 'Internal links', 'External links', 'Images', 'Images missing alt', 'Response time (ms)', 'Byte size', 'Rendered', 'Redirect hops', 'Fetch error', 'Schema blocks', 'hreflang count', 'Content fingerprint', 'Findings'];
+/**
+ * The columns of the app's CSV export that the JSON export does not have, by
+ * header name: `Inlinks`, `H1`, `Schema types`, `In sitemap`, `OG title`, the
+ * Search Console columns and whatever else that crawl carried. Values are the
+ * cell text, '' when empty. An empty object for a page read from JSON.
+ */
+export declare function extraColumns(page: ExportPage): Record<string, string>;
 /** RFC 4180 parser: BOM, quoted commas/newlines, doubled quotes, CRLF. */
 export declare function parseCsv(text: string): string[][];
 /** The desktop app's CSV export → a CrawlExport (metadata fields are not in the CSV, so they take neutral values). */
 export declare function fromCsv(text: string, meta?: Partial<Pick<CrawlExport, 'exportedAt' | 'auditRunId' | 'runIncomplete'>>): CrawlExport;
-/** A CrawlExport → the app's CSV export format (BOM, CRLF, 29 columns, formula-safe). */
+/**
+ * A CrawlExport → the app's CSV export format (BOM, CRLF, formula-safe). A crawl
+ * read from the app's CSV keeps every column it came with, in the same order;
+ * one read from JSON has the 29 columns in CSV_COLUMNS.
+ */
 export declare function toCsv(exp: CrawlExport): string;
 /**
  * Accept JSON text, CSV text, or an already-parsed object, and return a

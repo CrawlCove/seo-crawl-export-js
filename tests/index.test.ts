@@ -2,10 +2,11 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import Ajv2020 from 'ajv/dist/2020.js'
 import addFormats from 'ajv-formats'
-import { Crawl, CSV_COLUMNS, fromCsv, ISSUE_TYPES, issuesOf, parseExport, readExport, toCsv, type ExportPage } from '../src/index.js'
+import { Crawl, CSV_COLUMNS, extraColumns, fromCsv, ISSUE_TYPES, issuesOf, parseExport, readExport, toCsv, type ExportPage } from '../src/index.js'
 
 const samplePath = new URL('./fixtures/sample-crawl-export.json', import.meta.url)
 const sample = readFileSync(samplePath, 'utf8')
+const appCsv = readFileSync(new URL('./fixtures/app-crawl-export.csv', import.meta.url), 'utf8')
 const schema = JSON.parse(readFileSync(new URL('./fixtures/crawl-export.schema.json', import.meta.url), 'utf8'))
 const validate = (() => { const ajv = new Ajv2020({ allErrors: true, strict: true }); addFormats(ajv); return ajv.compile(schema) })()
 
@@ -38,6 +39,31 @@ describe('CSV round trip', () => {
     expect(csv).toContain("'=SUM(A1)")
     expect(csv).toContain('"a, ""b"""')
     expect(fromCsv(csv).pages[0]).toMatchObject({ title: '=SUM(A1)', metaDescription: 'a, "b"' })
+  })
+  it('writes the app\'s own CSV (41 fixed columns plus the optional ones) back byte for byte', () => {
+    expect(toCsv(fromCsv(appCsv))).toBe(appCsv)
+    expect(Crawl.from(appCsv).toCsv()).toBe(appCsv)
+  })
+  it('gives the CSV-only columns by name and keeps them out of the JSON', () => {
+    const crawl = Crawl.from(appCsv)
+    const extra = extraColumns(crawl.pages[0])
+    expect(Object.keys(extra)).toHaveLength(12 + 1 + 5)
+    expect(extra).toMatchObject({ Inlinks: '0', 'OG title': '=Sale, "today"', 'In sitemap': 'yes', 'Contains "free delivery"': '0' })
+    expect(validate(JSON.parse(JSON.stringify(crawl)))).toBe(true)
+    expect(extraColumns(parseExport(sample).pages[0])).toEqual({})
+  })
+  it('keeps the CSV-only columns when pages are filtered or copied', () => {
+    const exp = fromCsv(appCsv)
+    const csv = toCsv({ ...exp, pages: exp.pages.slice(1, 2).map((p) => ({ ...p, title: 'New' })) })
+    expect(csv.split('\r\n')[0]).toBe(appCsv.split('\r\n')[0])
+    expect(extraColumns(fromCsv(csv).pages[0])).toEqual(extraColumns(exp.pages[1]))
+  })
+  it('guards a formula behind a space or in full-width form, as the app does', () => {
+    for (const title of [' =1+1', '\uFF1D1+1', '\t=1']) {
+      const csv = toCsv({ ...parseExport(sample), pages: [{ ...parseExport(sample).pages[0], title }] })
+      expect(csv).toContain(`'${title}`)
+      expect(fromCsv(csv).pages[0].title).toBe(title)
+    }
   })
   it('parseExport auto-detects CSV', () => {
     expect(parseExport(toCsv(parseExport(sample))).pages).toHaveLength(7)

@@ -1,12 +1,15 @@
 {
   "name": "crawlcove-export",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Load, query and convert Crawl Cove SEO crawl exports (JSON or CSV) in JavaScript/TypeScript: typed pages, issues by type, status filters, CSV round-trip.",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" }
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
   },
   "files": [
     "dist"
