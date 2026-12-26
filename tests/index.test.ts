@@ -96,6 +96,15 @@ describe('issuesOf (same rules as crawlcove-mcp)', () => {
     expect(types([page({ statusCode: 301, redirectHops: 2, indexable: false })])).toEqual(['redirect-chain'])
     expect(types([page({ statusCode: 500, title: '', h1Count: 0, canonical: null })])).toEqual(['broken-page'])
   })
+
+  it('reads noindex as Google does', () => {
+    const kept = ['none', 'index, NOINDEX', 'noindex,follow']
+    const open = ['max-image-preview: none', 'max-snippet:-1, max-image-preview:none', 'nofollow']
+    for (const robotsMeta of kept) expect(types([page({ robotsMeta, indexable: false })])).toEqual(['noindex'])
+    for (const robotsMeta of open) expect(types([page({ robotsMeta })])).toEqual([])
+    expect(types([page({ xRobotsTag: 'googlebot: noindex', indexable: false })])).toEqual(['noindex'])
+    expect(types([page({ xRobotsTag: 'otherbot: noindex, nofollow' })])).toEqual([])
+  })
   it('filters by type', () => {
     expect(issuesOf([page({ statusCode: 404 }), page({ url: 'https://a.test/b', h1Count: 0 })], ['missing-h1']).map((i) => i.type)).toEqual(['missing-h1'])
   })

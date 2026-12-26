@@ -241,8 +241,24 @@ export function parseExport(input: string | unknown): CrawlExport {
   return { ...d, pageCount: typeof d.pageCount === 'number' ? d.pageCount : d.pages.length }
 }
 
+/** `none` is Google's short form of `noindex, nofollow`; "max-image-preview: none" is about pictures. */
+function saysNoindex(directives: string): boolean {
+  return /(^|[\s,])(noindex|none)(?=[\s,]|$)/i.test(directives.replace(/max-[a-z-]+\s*:\s*[^\s,]+/gi, ''))
+}
+
+/** The header's noindex, for Google or for everyone: a rule for another crawler ("otherbot: noindex, nofollow") holds until the next name. */
+function headerSaysNoindex(header: string): boolean {
+  let forGoogle = true
+  for (const part of header.split(',')) {
+    const named = /^\s*(?!max-|unavailable_after)([\w-]+)\s*:\s*(.*)$/is.exec(part)
+    if (named) forGoogle = /^googlebot$/i.test(named[1])
+    if (forGoogle && saysNoindex(named ? named[2] : part)) return true
+  }
+  return false
+}
+
 function isNoindex(p: ExportPage): boolean {
-  return /\bnoindex\b/i.test(p.robotsMeta ?? '') || /\bnoindex\b/i.test(p.xRobotsTag ?? '')
+  return saysNoindex(p.robotsMeta ?? '') || headerSaysNoindex(p.xRobotsTag ?? '')
 }
 
 /** True when the page's canonical names a different URL (a `?sort=` variant, a print view). */
@@ -292,7 +308,7 @@ export function issuesOf(pages: ExportPage[], types?: readonly IssueType[]): Iss
     else if ((p.metaLength ?? p.metaDescription.length) > META_MAX) push({ type: 'long-meta-description', url: p.url, detail: `${p.metaLength ?? p.metaDescription.length} chars` })
     if (p.h1Count === 0) push({ type: 'missing-h1', url: p.url, detail: 'no <h1>' })
     else if (p.h1Count !== null && p.h1Count > 1) push({ type: 'multiple-h1', url: p.url, detail: `${p.h1Count} <h1> elements` })
-    if (isNoindex(p)) push({ type: 'noindex', url: p.url, detail: `robots: ${p.robotsMeta ?? p.xRobotsTag}` })
+    if (isNoindex(p)) push({ type: 'noindex', url: p.url, detail: saysNoindex(p.robotsMeta ?? '') ? `robots: ${p.robotsMeta}` : `X-Robots-Tag: ${p.xRobotsTag}` })
     if (p.indexable && !p.canonical) push({ type: 'missing-canonical', url: p.url, detail: 'indexable page without a canonical' })
   }
   return out
