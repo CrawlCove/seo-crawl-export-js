@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1, 2026-12-26
+
+- A noindex is read as Google reads it: `none` counts, `max-image-preview: none` does
+  not, and neither does an `X-Robots-Tag` rule for another crawler (`otherbot: noindex`).
+
 ## 1.2.0, 2026-12-25
 
 - A crawl read from the app's CSV keeps every column. The app's CSV has grown
